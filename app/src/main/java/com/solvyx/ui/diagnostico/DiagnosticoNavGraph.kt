@@ -1,21 +1,37 @@
 package com.solvyx.ui.diagnostico
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.solvyx.backend.presentation.viewmodel.DiagnosticoViewModel
 
 @Composable
 fun DiagnosticoNavGraph(
     navController: NavHostController,
     onFinishAssist: () -> Unit,
-    onNavigateToHome: () -> Unit = {}
+    onNavigateToHome: () -> Unit = {},
+    onNavigateToChat: () -> Unit = onNavigateToHome,
+    onNavigateToRedApoyo: () -> Unit = onNavigateToHome,
+    onNavigateToJourney: () -> Unit = onNavigateToHome,
+    onNavigateToDirectorio: () -> Unit = onNavigateToHome,
+    isOnboarding: Boolean = false,
+    preselectedSubstances: Set<String> = emptySet()
 ) {
     val viewModel: DiagnosticoViewModel = hiltViewModel()
 
-    NavHost(navController = navController, startDestination = "selection") {
+    LaunchedEffect(Unit) {
+        if (shouldPreselectSubstances(isOnboarding, viewModel.sustanciasSeleccionadas, preselectedSubstances)) {
+            viewModel.preseleccionar(preselectedSubstances)
+            viewModel.iniciarCuestionario()
+        }
+    }
+
+    NavHost(
+        navController = navController,
+        startDestination = if (isOnboarding && preselectedSubstances.isNotEmpty()) "questions" else "selection"
+    ) {
 
         composable("selection") {
             SubstanceSelectionScreen(
@@ -38,13 +54,15 @@ fun DiagnosticoNavGraph(
                         popUpTo("questions") { inclusive = true }
                     }
                 },
-                onBack = { navController.navigateUp() }
+                onBack = { navController.navigateUp() },
+                showTopBar = !isOnboarding
             )
         }
 
         composable("result") {
             ResultScreen(
                 viewModel = viewModel,
+                isOnboarding = isOnboarding,
                 onReiniciar = {
                     navController.navigate("selection") {
                         popUpTo("selection") { inclusive = true }
@@ -54,13 +72,11 @@ fun DiagnosticoNavGraph(
                     navController.navigate("history")
                 },
                 onFinish = onFinishAssist,
-                onNavigateToChat = onNavigateToHome,
-                onNavigateToBitacora = onNavigateToHome,
-                onNavigateToAvances = onNavigateToHome,
-                onNavigateToManejoCraving = onNavigateToHome,
-                onNavigateToInfoSustancia = onNavigateToHome,
-                onNavigateToDirectorio = onNavigateToHome,
-                onNavigateToRedApoyo = onNavigateToHome
+                onNavigateToChat = onNavigateToChat,
+                onNavigateToJourney = onNavigateToJourney,
+                onNavigateToDirectorio = onNavigateToDirectorio,
+                onNavigateToRedApoyo = onNavigateToRedApoyo,
+                showTopBar = !isOnboarding
             )
         }
 

@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.googleServices)
+    alias(libs.plugins.crashlytics)
 }
 
 android {
@@ -14,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.solvyx"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
@@ -44,21 +46,24 @@ android {
     }
 }
 
-// KSP arguments: exportar el esquema de Room a `app/schemas` para poder
-// verificar las migraciones con MigrationTestHelper (requerido por el flujo
-// "nunca destruir datos de usuario").
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-    arg("room.incremental", "true")
-}
-
 dependencies {
 
-    implementation("com.google.code.gson:gson:2.10.1")
+    // Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.config)
+
+    // Rive dependencies
+    implementation(libs.rive)
+    implementation(libs.startup.runtime)
 
     // Coroutines dependencies
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.play.services.location)
 
     // Lifecycle dependencies
     implementation(libs.lifecycle.runtime.compose)
@@ -104,16 +109,11 @@ dependencies {
 
     // KSP para Hilt (en lugar de KAPT)
     ksp(libs.hilt.compiler)
-    ksp(libs.androidx.hilt.compiler)
     ksp(libs.androidx.room.compiler)
 
     // Room
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-
-    // WorkManager + Hilt-Work (background scheduling local)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.androidx.hilt.work)
 
 
     implementation(libs.androidx.core.ktx)
@@ -126,6 +126,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

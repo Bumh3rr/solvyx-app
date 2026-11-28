@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,7 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,22 +48,22 @@ private val pages = listOf(
     OnboardingPage(
         imageRes = R.drawable.berto_saludando,
         title = "¡Hola, soy Berto!",
-        description = "Tu compañero de bolsillo. Estoy aquí para escucharte sin juzgarte, a cualquier hora, aunque no tengas internet."
+        description = "Soy tu compañero de bolsillo. Estoy aquí para escucharte sin juzgarte, a cualquier hora."
     ),
     OnboardingPage(
         imageRes = R.drawable.berto_tranquilo,
-        title = "Tu espacio seguro",
-        description = "Crea tu cuenta para guardar tu progreso. Tu información está protegida y nunca la compartimos con nadie."
-    ),
-    OnboardingPage(
-        imageRes = R.drawable.berto_mira_moriposa,
-        title = "Siempre aquí para ti",
-        description = "Habla con Berto cuando algo no esté bien, registra cómo te sientes y activa ayuda si la necesites."
+        title = "Tu privacidad, primero",
+        description = "Puedes usar Solvyx sin crear una cuenta. Con cuenta desbloqueas tu bitácora, metas y avances, guardados de forma privada. Tus datos nunca se venden."
     ),
     OnboardingPage(
         imageRes = R.drawable.berto_sin_internet,
-        title = "Sin internet, sin problema",
-        description = "Solvyx funciona aunque no tengas datos ni WiFi. Berto siempre está disponible."
+        title = "Siempre contigo",
+        description = "Sin internet: habla con Berto, activa el SOS y accede a las guías. Con internet: registra tu progreso y revisa tus avances."
+    ),
+    OnboardingPage(
+        imageRes = R.drawable.berto_mira_moriposa,
+        title = "Un paso a la vez",
+        description = "No estás solo en esto. Solvyx no te pide que dejes de consumir de un día para otro — solo que te conozcas mejor."
     )
 )
 
@@ -77,7 +77,7 @@ fun OnboardingScreen(
 
     val onFinish = {
         viewModel.markDone()
-        nav.navigate(Routes.LOGIN) {
+        nav.navigate(Routes.AUTH_CHOICE) {
             popUpTo(Routes.ONBOARDING) { inclusive = true }
         }
     }
@@ -86,6 +86,8 @@ fun OnboardingScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // Edge-to-edge: keeps the buttons above the 3-button navigation bar and the art below the status bar.
+            .systemBarsPadding()
             .padding(bottom = 26.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -167,19 +169,16 @@ private fun OnboardingButtons(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (pagerState.currentPage < pageCount - 1) {
-            SolvyxTextButton(
-                text = stringResource(R.string.onboarding_skip),
-                onClick = onSkip
-            )
+            SolvyxTextButton(text = "Saltar", onClick = onSkip)
             Spacer(Modifier.width(12.dp))
             SolvyxButton(
-                text = stringResource(R.string.onboarding_next),
+                text = "Siguiente",
                 onClick = onNext,
                 modifier = Modifier.weight(1f)
             )
         } else {
             SolvyxButton(
-                text = stringResource(R.string.onboarding_start),
+                text = "Empezar",
                 onClick = onFinish,
                 modifier = Modifier.fillMaxWidth()
             )

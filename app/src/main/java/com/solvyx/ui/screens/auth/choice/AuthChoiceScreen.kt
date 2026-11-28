@@ -8,6 +8,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -15,19 +18,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.solvyx.ui.components.common.APP_TAGLINE
 import com.solvyx.R
 import com.solvyx.ui.components.common.SolvyxButton
+import com.solvyx.ui.components.common.SolvyxOutlinedButton
+import com.solvyx.ui.components.common.SolvyxTextButton
 import com.solvyx.ui.navigation.Routes
+import com.solvyx.ui.screens.auth.components.LegalLinksText
+import com.solvyx.ui.navigation.aRuta
 import com.solvyx.ui.theme.SolvyxappTheme
 
 @Preview(name = "Login — Light", showSystemUi = true)
@@ -46,16 +52,33 @@ private fun AuthChoiceScreenPreviewDark() {
     }
 }
 
-/**
- * Pantalla de bienvenida. El registro es OBLIGATORIO:
- * - "Crear cuenta" es el botón principal y único punto de entrada.
- * - "Iniciar sesión" se ofrece como enlace secundario, ya que
- *   Solvyx es 100% local y no hay backend de auth: si el usuario
- *   inicia sesión con credenciales guardadas localmente, sigue
- *   siendo su cuenta en este dispositivo.
- */
 @Composable
-fun AuthChoiceScreen(nav: NavHostController) {
+fun AuthChoiceScreen(
+    nav: NavHostController,
+    viewModel: AuthChoiceViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(uiState.destino) {
+        uiState.destino?.let { destino ->
+            nav.navigate(destino.aRuta()) {
+                popUpTo(Routes.AUTH_CHOICE) { inclusive = true }
+            }
+        }
+    }
+
+    if (uiState.mostrarSheet) {
+        AnonimoConfirmSheet(
+            isLoading = uiState.isLoading,
+            error = uiState.error,
+            onEntrarSinCuenta = { viewModel.entrarComoAnonimo() },
+            onCrearCuenta = {
+                viewModel.cerrarSheet()
+                nav.navigate(Routes.REGISTER)
+            },
+            onDismiss = { viewModel.cerrarSheet() }
+        )
+    }
 
     // ── ROOT: Box permite overlap entre hero y card ──────
     Box(modifier = Modifier.fillMaxSize()) {
@@ -99,7 +122,7 @@ fun AuthChoiceScreen(nav: NavHostController) {
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Text(
-                    text = "Tu mente, tu red, tu libertad",
+                    text = APP_TAGLINE,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Medium
@@ -133,37 +156,37 @@ fun AuthChoiceScreen(nav: NavHostController) {
                 .fillMaxHeight(0.46f)
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(MaterialTheme.colorScheme.surface)
+                // The card's color reaches the bottom edge; its buttons stay above the navigation bar.
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(top = 28.dp, bottom = 22.dp),
+                .padding(top = 32.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Crea tu cuenta",
+                text = "¿Cómo quieres entrar?",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Black
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Tus datos viven solo en este teléfono.",
+                text = "Elige la opción para continuar",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp)
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(28.dp))
 
-            // ── Botón principal: Crear cuenta ──────────────
             SolvyxButton(
-                text = "Crear cuenta",
-                onClick = { nav.navigate(Routes.REGISTER) },
+                text = "Iniciar Sesión",
+                onClick = { nav.navigate(Routes.LOGIN) },
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = {
                     Icon(
-                        painter = painterResource(R.drawable.ic_add_user),
+                        painter = painterResource(R.drawable.ic_login),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(20.dp)
@@ -171,65 +194,37 @@ fun AuthChoiceScreen(nav: NavHostController) {
                 }
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // ── Enlace secundario: Ya tienes cuenta ─────────
-            TextButton(
-                onClick = { nav.navigate(Routes.LOGIN) },
+            SolvyxOutlinedButton(
+                text = "Crear cuenta",
+                onClick = { nav.navigate(Routes.REGISTER) },
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_add_user),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            SolvyxTextButton(
+                text = "Entrar sin cuenta",
+                onClick = { viewModel.abrirSheet() },
                 modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "¿Ya tienes cuenta? Inicia sesión",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            )
 
             Spacer(Modifier.weight(1f))
 
-            // ── Compromiso de privacidad ───────────────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_shield),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "100% privado. Sin servidor. Tú controlas tus datos.",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    lineHeight = 14.sp
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Términos
-            Text(
-                text = buildAnnotatedString {
-                    append("Al continuar aceptas nuestros ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
-                        append("Términos de uso")
-                    }
-                    append(" y ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
-                        append("Política de privacidad")
-                    }
-                    append(".")
-                },
-                style = MaterialTheme.typography.bodySmall,
+            LegalLinksText(
+                prefix = "Al continuar aceptas los",
+                onOpenTerms = { nav.navigate(Routes.TERMINOS) },
+                onOpenPrivacy = { nav.navigate(Routes.PRIVACIDAD) },
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }

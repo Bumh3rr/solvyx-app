@@ -1,6 +1,5 @@
 package com.solvyx.ui.screens.auth.login
 
-import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -25,6 +25,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,12 +44,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import com.solvyx.ui.components.common.APP_TAGLINE
 import com.solvyx.R
 import com.solvyx.ui.components.common.SolvyxBackButton
 import com.solvyx.ui.components.common.SolvyxButton
 import com.solvyx.ui.components.common.SolvyxTextField
 import com.solvyx.ui.components.common.SolvyxTextButton
 import com.solvyx.ui.navigation.Routes
+import com.solvyx.ui.navigation.aRuta
 import com.solvyx.ui.theme.SolvyxappTheme
 
 @Preview(name = "Login — Light", showSystemUi = true)
@@ -57,19 +62,21 @@ private fun LoginScreenPreviewLight() {
     }
 }
 
-@Preview(name = "Login — Dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun LoginScreenPreviewDark() {
-    SolvyxappTheme(darkTheme = true) {
-        LoginScreen(nav = NavHostController(LocalContext.current))
-    }
-}
-
 @Composable
 fun LoginScreen(
     nav: NavHostController,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(uiState.destino) {
+        uiState.destino?.let { destino ->
+            nav.navigate(destino.aRuta()) {
+                popUpTo(Routes.AUTH_CHOICE) { inclusive = true }
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
 
         // ── HERO ──────────────────────────────────────────
@@ -114,7 +121,7 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Text(
-                    text = "Tu mente, tu red, tu libertad",
+                    text = APP_TAGLINE,
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Medium
@@ -166,12 +173,14 @@ fun LoginScreen(
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(rememberScrollState())
+                // Scrolls under the navigation bar but the last field/button ends above it.
+                .navigationBarsPadding()
                 .padding(horizontal = 32.dp)
                 .padding(top = 36.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "Te damos la bienvenida de nuevo",
+                text = "Bienvenido de nuevo",
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontWeight = FontWeight.ExtraBold
                 ),
@@ -207,14 +216,9 @@ fun LoginScreen(
             Spacer(Modifier.height(20.dp))
 
             SolvyxButton(
-                text = "Iniciar sesión",
-                onClick = {
-                    viewModel.login {
-                        nav.navigate(Routes.HOME) {
-                            popUpTo(Routes.AUTH_CHOICE) { inclusive = true }
-                        }
-                    }
-                },
+                text = if (uiState.isLoading) "Iniciando sesión…" else "Iniciar sesión",
+                onClick = { viewModel.login() },
+                enabled = !uiState.isLoading,
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = {
                     Icon(
@@ -225,6 +229,16 @@ fun LoginScreen(
                     )
                 }
             )
+            uiState.error?.let { error ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Spacer(Modifier.height(8.dp))
 
             SolvyxTextButton(

@@ -19,28 +19,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.solvyx.R
 import com.solvyx.ui.components.drawer.model.NavigationItem
 import com.solvyx.ui.theme.CrisisRed
 
-/**
- * Renderiza un item del drawer.
- *
- * Si `showNewBadge == true` y el item está marcado como nuevo en
- * `NavigationItem.isNew`, se muestra un badge "NUEVO" a la derecha.
- *
- * Si `selected == true`, se aplica fondo translúcido y borde sutil.
- */
 @Composable
 fun NavigationItemView(
     navigationItem: NavigationItem,
     selected: Boolean,
     isDestructive: Boolean = false,
-    showNewBadge: Boolean = true,
     onClick: () -> Unit
 ) {
     val textColor = when {
@@ -60,7 +49,7 @@ fun NavigationItemView(
     }
 
     val shape = RoundedCornerShape(12.dp)
-    val showBadge = showNewBadge && navigationItem.isNew && !selected
+
 
     Row(
         modifier = Modifier
@@ -73,19 +62,12 @@ fun NavigationItemView(
                 shape = shape
             )
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 15.dp)
-            .semantics {
-                contentDescription = if (showBadge) {
-                    "${navigationItem.title} (nuevo)"
-                } else {
-                    navigationItem.title
-                }
-            },
+            .padding(horizontal = 14.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             painter = painterResource(navigationItem.icon),
-            contentDescription = null,
+            contentDescription = navigationItem.title,
             tint = iconTint,
             modifier = Modifier.size(20.dp)
         )
@@ -98,10 +80,6 @@ fun NavigationItemView(
             color = textColor,
             modifier = Modifier.weight(1f)
         )
-        if (showBadge) {
-            NewBadge()
-            Spacer(Modifier.width(8.dp))
-        }
         if (selected && !isDestructive) {
             Icon(
                 painter = painterResource(R.drawable.ic_arrow_right),

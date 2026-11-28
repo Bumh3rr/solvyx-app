@@ -6,9 +6,7 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "users")
 data class UserEntity(
     @PrimaryKey val id: Int = 1,
-    val apodo: String = "",
-    val email: String = "",
-    val fechaRegistro: Long = System.currentTimeMillis(),
-    val fechaNacimiento: String = "",
-    val sustanciasJson: String = ""
+    val serverId: String? = null,
+    val isAnonymous: Boolean = false,
+    val substancesJson: String = ""
 )

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -22,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +46,6 @@ import com.solvyx.ui.components.common.SolvyxBackButton
 import com.solvyx.ui.components.common.SolvyxButton
 import com.solvyx.ui.components.common.SolvyxTextField
 import com.solvyx.ui.components.common.SolvyxTextButton
-import com.solvyx.ui.screens.auth.register.RegisterScreen
 import com.solvyx.ui.theme.SolvyxappTheme
 
 @Preview(name = "Login — Light", showSystemUi = true)
@@ -67,6 +69,8 @@ fun ForgotPasswordScreen(
     nav: NavHostController,
     viewModel: ForgotPasswordViewModel = hiltViewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
     Box(modifier = Modifier.fillMaxSize()) {
 
         // ── HERO ──────────────────────────────────────────
@@ -131,6 +135,8 @@ fun ForgotPasswordScreen(
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(rememberScrollState())
+                // Scrolls under the navigation bar but the last field/button ends above it.
+                .navigationBarsPadding()
                 .padding(horizontal = 32.dp)
                 .padding(top = 40.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -165,8 +171,9 @@ fun ForgotPasswordScreen(
             Spacer(Modifier.height(20.dp))
 
             SolvyxButton(
-                text = "Enviar enlace de recuperación",
-                onClick = { viewModel.sendRecoveryEmail { nav.navigateUp() } },
+                text = if (uiState.isLoading) "Enviando…" else "Enviar enlace de recuperación",
+                onClick = { viewModel.sendRecoveryEmail() },
+                enabled = !uiState.isLoading,
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = {
                     Icon(
@@ -177,6 +184,26 @@ fun ForgotPasswordScreen(
                     )
                 }
             )
+            uiState.error?.let { error ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (uiState.emailSent) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Revisa tu correo: te enviamos un enlace para restablecer tu contraseña.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             Spacer(Modifier.height(8.dp))
 
             SolvyxTextButton(

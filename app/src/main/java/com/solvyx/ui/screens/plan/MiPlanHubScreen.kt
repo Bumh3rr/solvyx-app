@@ -1,29 +1,19 @@
 package com.solvyx.ui.screens.plan
 
-import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,271 +21,195 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.solvyx.R
-import com.solvyx.ui.components.common.SolvyxButton
-import com.solvyx.ui.components.common.SolvyxOutlinedButton
-import com.solvyx.ui.screens.guias.components.BorderCard
-import com.solvyx.ui.screens.guias.components.CardLabel
-import com.solvyx.ui.screens.guias.components.GuiaPanel
-import com.solvyx.ui.screens.guias.components.GuiaTopBar
-import com.solvyx.ui.screens.guias.components.HeroSideBerto
-import com.solvyx.ui.theme.TealDark
+import com.solvyx.ui.components.berto.BertoPose
+import com.solvyx.ui.components.berto.BertoPoseAnimation
+import com.solvyx.ui.components.berto.BertoSpeechRow
+import com.solvyx.ui.components.common.SolvyxCard
+import com.solvyx.ui.components.common.SolvyxMenuButton
+import com.solvyx.ui.components.common.SolvyxTopBar
+import com.solvyx.ui.components.haze.LocalHazeState
+import com.solvyx.ui.components.navigation.SolvyxBottomNavClearance
 import com.solvyx.ui.theme.TealLight
-import com.solvyx.ui.theme.TealLightest
+import dev.chrisbanes.haze.haze
 
+/**
+ * "Mi plan": Berto's contextual message, the active goals, Berto's suggestions, the quick tools,
+ * the entry to substance info and the completed goals. Anonymous users see an account invite in
+ * place of the goals; the tools and substance info work for everyone.
+ */
 @Composable
 fun MiPlanHubScreen(
     onOpenDrawer: () -> Unit,
-    onNavigateToManejoCraving: () -> Unit,
-    onNavigateToInfoSustancia: () -> Unit,
+    onOpenCravingGuide: () -> Unit,
+    onOpenBreathing: () -> Unit,
+    onOpenGrounding: () -> Unit,
+    onOpenChat: () -> Unit,
+    onOpenSubstanceInfo: () -> Unit,
+    onOpenDirectory: () -> Unit,
+    onCreateAccount: () -> Unit,
+    onOpenCheckIn: () -> Unit,
     viewModel: PlanViewModel = hiltViewModel()
 ) {
+    val goalsState = viewModel.goalsState
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.primary)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        GuiaTopBar(
-            title = "Mi Plan",
-            onBack = onOpenDrawer,
-            isMenuButton = true
+        SolvyxTopBar(
+            title = "Mi plan",
+            navigationButton = { SolvyxMenuButton(onClick = onOpenDrawer) }
         )
 
-        HeroSideBerto(
-            mascot = R.drawable.berto_feliz,
-            title = "Tu plan de reducción",
-            subtitle = "Pequeños pasos, grandes cambios"
-        )
-
-        GuiaPanel(modifier = Modifier.weight(1f)) {
-
-            // ── Carrusel de metas ─────────────────────────────────────────
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_flag),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Metas sugeridas",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = TealDark
-                    )
-                }
-                Text(
-                    "${viewModel.metaIndex + 1} / ${viewModel.metasList.size}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                // El contenido es la fuente del blur del bottom nav (ver LocalHazeState).
+                .haze(
+                    LocalHazeState.current,
+                    backgroundColor = MaterialTheme.colorScheme.background,
+                    tint = MaterialTheme.colorScheme.background.copy(alpha = 0.2f),
+                    blurRadius = 16.dp
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            BorderCard {
-                AnimatedContent(
-                    targetState = viewModel.metaIndex,
-                    transitionSpec = {
-                        (slideInHorizontally { it } + fadeIn()) togetherWith
-                        (slideOutHorizontally { -it } + fadeOut())
-                    },
-                    label = "MetaPlanCarousel"
-                ) { idx ->
-                    Text(
-                        text = viewModel.metasList[idx],
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TealDark,
-                        modifier = Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                // El bottom nav flota encima del contenido: sin este espacio tapa las últimas tarjetas.
+                .padding(top = 16.dp, bottom = SolvyxBottomNavClearance),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Column {
+                BertoSpeechRow(
+                    message = viewModel.bertoLine.message,
+                    supporting = viewModel.bertoLine.supporting
+                ) {
+                    BertoPoseAnimation(
+                        pose = BertoPose.CENTER_IDLE_HELLO,
+                        riveFileRes = R.raw.berto_poses,
+                        modifier = Modifier.fillMaxSize(),
+                        fallback = R.drawable.berto_feliz
                     )
                 }
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        viewModel.metasList.indices.forEach { i ->
-                            Box(
-                                Modifier
-                                    .size(if (i == viewModel.metaIndex) 10.dp else 7.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (i == viewModel.metaIndex)
-                                            MaterialTheme.colorScheme.primary
-                                        else
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                                    )
-                            )
-                        }
-                    }
-                    TextButton(
-                        onClick = { viewModel.siguienteMeta() },
-                        contentPadding = PaddingValues(horizontal = 8.dp)
-                    ) {
+                if (viewModel.bertoLine.opensCheckIn) {
+                    TextButton(onClick = onOpenCheckIn, modifier = Modifier.align(Alignment.End)) {
                         Text(
-                            "Siguiente →",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
+                            "Registrar mi día →",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-
-            // ── Mi progreso esta semana ───────────────────────────────────
-            CardLabel(iconRes = R.drawable.ic_calendar, text = "Mi progreso esta semana")
-            Spacer(Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceDim)
-                    .border(
-                        width = 0.5.dp,
-                        color = TealLight,
-                        shape = RoundedCornerShape(16.dp)
+            when (goalsState) {
+                PlanGoalsState.Loading -> Unit
+                PlanGoalsState.AccountRequired -> GoalsAccountInvite(onCreateAccount = onCreateAccount)
+                is PlanGoalsState.Content -> {
+                    ActiveGoalsSection(goals = goalsState.active, onOpenGoal = viewModel::openGoal)
+                    SuggestionsSection(
+                        suggestions = goalsState.suggestions,
+                        suggestProfessional = goalsState.suggestProfessional,
+                        onAccept = viewModel::acceptSuggestion,
+                        onOpenDirectory = onOpenDirectory
                     )
-            ) {
-                val days = listOf("L", "M", "X", "J", "V", "S", "D")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    days.forEachIndexed { index, day ->
-                        val completed = index < 3
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (completed) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_check_circle),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceDim)
-                                        .border(
-                                            width = 0.5.dp,
-                                            color = MaterialTheme.colorScheme.outline,
-                                            shape = CircleShape
-                                        )
-                                )
-                            }
-                            Text(
-                                text = day,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (completed) TealDark
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    CreateGoalButton(enabled = viewModel.canCreateGoal, onClick = viewModel::openCreateGoal)
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            PlanQuickToolsGrid(
+                onOpenCravingGuide = onOpenCravingGuide,
+                onOpenBreathing = onOpenBreathing,
+                onOpenGrounding = onOpenGrounding,
+                onOpenChat = onOpenChat
+            )
 
-            // ── Herramientas para este momento ────────────────────────────
-            CardLabel(iconRes = R.drawable.ic_brain, text = "Herramientas para este momento")
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HerramientaCard(
-                    iconRes = R.drawable.ic_flame,
-                    titulo = "Manejo del craving",
-                    subtitulo = "Técnicas para momentos difíciles",
-                    onClick = onNavigateToManejoCraving,
-                    modifier = Modifier.weight(1f)
-                )
-                HerramientaCard(
-                    iconRes = R.drawable.ic_info,
-                    titulo = "Info por sustancia",
-                    subtitulo = "Efectos y reducción de daños",
-                    onClick = onNavigateToInfoSustancia,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            SubstanceInfoEntry(onClick = onOpenSubstanceInfo)
+
+            (goalsState as? PlanGoalsState.Content)?.let { CompletedGoalsSection(goals = it.completed) }
         }
+    }
+
+    // A dialog so the celebration also covers the bottom nav, which floats above this screen.
+    viewModel.celebrations.firstOrNull()?.let { goal ->
+        Dialog(
+            onDismissRequest = viewModel::celebrationDone,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            GoalCompletedCelebration(goal = goal, onDone = viewModel::celebrationDone)
+        }
+    }
+
+    viewModel.selectedGoal?.let { card ->
+        GoalDetailSheet(
+            card = card,
+            journal = viewModel.journal,
+            onArchive = { viewModel.archiveGoal(card.goal.id) },
+            onDismiss = viewModel::closeGoal
+        )
+    }
+
+    viewModel.createDraft?.let { draft ->
+        CreateGoalSheet(
+            draft = draft,
+            substanceChoices = viewModel::substanceChoicesFor,
+            showWithdrawalWarning = viewModel.needsWithdrawalWarning(draft),
+            onSelectType = viewModel::selectGoalType,
+            onSelectSubstance = viewModel::selectGoalSubstance,
+            onDaysChange = viewModel::setGoalDays,
+            onWeeklyLimitChange = viewModel::setGoalWeeklyLimit,
+            onWeeksChange = viewModel::setGoalWeeks,
+            onBack = viewModel::createGoalBack,
+            onCreate = viewModel::confirmCreateGoal,
+            onDismiss = viewModel::closeCreateGoal
+        )
     }
 }
 
 @Composable
-private fun HerramientaCard(
-    @DrawableRes iconRes: Int,
-    titulo: String,
-    subtitulo: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceDim)
-            .border(
-                width = 0.5.dp,
-                color = TealLight,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .clickable { onClick() }
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+private fun SubstanceInfoEntry(onClick: () -> Unit) {
+    SolvyxCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(TealLightest),
+                    .size(42.dp)
+                    .background(TealLight.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(iconRes),
+                    painter = painterResource(R.drawable.ic_guide),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = TealDark
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitulo,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Conoce tu sustancia",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    "Efectos y cómo cuidarte",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

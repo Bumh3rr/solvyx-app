@@ -41,8 +41,7 @@ class EjercicioGuiadoViewModel @Inject constructor(
     private var speakJob: Job? = null
     private var pendingResId: Int? = null
 
-    var isTtsReady by mutableStateOf(false)
-        private set
+    private var isTtsReady = false
     var isSpeaking by mutableStateOf(false)
         private set
     var step by mutableStateOf(-1)
@@ -115,12 +114,6 @@ class EjercicioGuiadoViewModel @Inject constructor(
 
     // ── Estado del ejercicio ─────────────────────────────────────────────────
 
-    fun startExercise() {
-        step = -1
-        tapped = setOf()
-        scheduleSpeak(-1)
-    }
-
     fun nextStep() {
         val next = step + 1
         tapped = setOf()
@@ -135,8 +128,11 @@ class EjercicioGuiadoViewModel @Inject constructor(
     // ── Ciclo de vida ────────────────────────────────────────────────────────
     override fun onCleared() {
         speakJob?.cancel()
-        tts?.stop()
-        tts?.shutdown()
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (e: Exception) {
+        }
         super.onCleared()
     }
 }

@@ -5,23 +5,35 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.solvyx.backend.data.local.entity.UserEntity
-import com.solvyx.backend.repository.UserRepository
+import com.solvyx.backend.repository.AuthRepository
+import com.solvyx.backend.router.Destino
+import com.solvyx.backend.router.PostAuthRouter
+import com.solvyx.backend.validation.Validadores
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import javax.inject.Inject
+
+data class RegisterUiState(
+    val isLoading: Boolean = false,
+    val error: String? = null,
+    val destino: Destino? = null
+)
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(
-    private val userRepository: UserRepository
+    private val authRepository: AuthRepository,
+    private val postAuthRouter: PostAuthRouter
 ) : ViewModel() {
 
     var nickname by mutableStateOf("")
         private set
     var email by mutableStateOf("")
         private set
-    var birthdate by mutableStateOf("")
+    var birthDate by mutableStateOf("")
         private set
     var password by mutableStateOf("")
         private set
@@ -30,100 +42,64 @@ class RegisterViewModel @Inject constructor(
     var acceptedTerms by mutableStateOf(false)
         private set
 
-    /** Mensaje de error de validación; null si no hay error. */
-    var errorMessage by mutableStateOf<String?>(null)
-        private set
+    private val _uiState = MutableStateFlow(RegisterUiState())
+    val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
-    /** true durante el guardado. */
-    var isLoading by mutableStateOf(false)
-        private set
-
-    fun onNicknameChange(value: String) { nickname = value; errorMessage = null }
-    fun onEmailChange(value: String) { email = value; errorMessage = null }
-    fun onBirthdateChange(value: String) {
-        // Solo dígitos, max 8 chars (DDMMYYYY)
-        val filtered = value.filter { it.isDigit() }.take(8)
-        birthdate = filtered
-        errorMessage = null
-    }
-    fun onPasswordChange(value: String) { password = value; errorMessage = null }
-    fun onConfirmPasswordChange(value: String) { confirmPassword = value; errorMessage = null }
-    fun onTermsChange(value: Boolean) { acceptedTerms = value; errorMessage = null }
-
-    fun register(onSuccess: () -> Unit) {
-        val validation = validar()
-        if (validation != null) {
-            errorMessage = validation
-            return
-        }
-
-        viewModelScope.launch {
-            isLoading = true
-            try {
-                userRepository.guardar(
-                    UserEntity(
-                        apodo = nickname.trim(),
-                        email = email.trim().lowercase(),
-                        fechaRegistro = System.currentTimeMillis(),
-                        fechaNacimiento = birthdate.trim()
-                    )
-                )
-                errorMessage = null
-                onSuccess()
-            } catch (e: Exception) {
-                errorMessage = "No pudimos crear tu cuenta. Inténtalo de nuevo."
-            } finally {
-                isLoading = false
-            }
-        }
-    }
+    fun onNicknameChange(value: String) { nickname = value }
+    fun onEmailChange(value: String) { email = value }
+    fun onBirthdateChange(value: String) { birthDate = value }
+    fun onPasswordChange(value: String) { password = value }
+    fun onConfirmPasswordChange(value: String) { confirmPassword = value }
+    fun onTermsChange(value: Boolean) { acceptedTerms = value }
 
     private fun validar(): String? {
-        if (nickname.trim().length < 2) {
-            return "Elige un apodo de al menos 2 caracteres."
-        }
-        if (!esEmailValido(email.trim())) {
-            return "Revisa tu correo. Debe tener formato válido."
-        }
-        if (password.length < 8) {
-            return "Tu contraseña debe tener al menos 8 caracteres."
-        }
-        if (password != confirmPassword) {
-            return "Las contraseñas no coinciden."
-        }
-        val edad = calcularEdad(birthdate.trim())
-        if (edad == null) {
-            return "Tu fecha de nacimiento debe tener 8 dígitos (DD/MM/AAAA)."
-        }
-        if (edad !in 13..25) {
-            return "Solvyx está pensado para jóvenes de 13 a 25 años."
-        }
-        if (!acceptedTerms) {
-            return "Acepta los términos para continuar."
-        }
+        if (!Validadores.esNombreValido(nickname)) return "Ingresa un apodo de al menos 2 caracteres."
+        if (!Validadores.esEmailValido(email)) return "Ingresa un correo válido."
+        if (birthDate.trim().isBlank()) return "Ingresa tu fecha de nacimiento."
+        if (password.length < 6) return "La contraseña debe tener al menos 6 caracteres."
+        if (password != confirmPassword) return "Las contraseñas no coinciden."
+        if (!acceptedTerms) return "Debes aceptar los Términos y condiciones y la Política de privacidad."
         return null
     }
 
-    private fun esEmailValido(email: String): Boolean {
-        if (email.isBlank()) return false
-        val regex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
-        return regex.matches(email)
-    }
-
-    private fun calcularEdad(ddmmaaaa: String): Int? {
-        if (ddmmaaaa.length != 8) return null
-        val dd = ddmmaaaa.substring(0, 2).toIntOrNull() ?: return null
-        val mm = ddmmaaaa.substring(2, 4).toIntOrNull() ?: return null
-        val yyyy = ddmmaaaa.substring(4, 8).toIntOrNull() ?: return null
-        if (dd !in 1..31 || mm !in 1..12 || yyyy !in 1900..Calendar.getInstance().get(Calendar.YEAR)) {
-            return null
+    fun register() {
+        if (_uiState.value.isLoading) return
+        val errorValidacion = validar()
+        if (errorValidacion != null) {
+            _uiState.update { it.copy(error = errorValidacion) }
+            return
         }
-        val hoy = Calendar.getInstance()
-        var edad = hoy.get(Calendar.YEAR) - yyyy
-        if (hoy.get(Calendar.MONTH) + 1 < mm ||
-            (hoy.get(Calendar.MONTH) + 1 == mm && hoy.get(Calendar.DAY_OF_MONTH) < dd)) {
-            edad--
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            val esConversion = authRepository.currentUser?.isAnonymous == true
+            val resultado = if (esConversion) {
+                authRepository.convertAnonymousToEmail(
+                    nickname = nickname.trim(),
+                    email = email.trim(),
+                    password = password,
+                    birthDate = birthDate.trim()
+                )
+            } else {
+                authRepository.registerWithEmail(
+                    nickname = nickname.trim(),
+                    email = email.trim(),
+                    password = password,
+                    birthDate = birthDate.trim()
+                )
+            }
+            resultado
+                .onSuccess {
+                    // Before: new registration hardcoded Destino.AssistPendiente and only
+                    // anonymous-to-email conversion called the router. Now both cases calculate the first
+                    // missing step the same way—a new account has nothing completed, so it goes to
+                    // ProfileSetup(SUBSTANCES); a conversion with progress already made as anonymous goes to
+                    // whichever step is actually missing, or directly to Home if nothing is missing.
+                    val destino = postAuthRouter.resolver(forzarOnboarding = true)
+                    _uiState.update { it.copy(isLoading = false, destino = destino) }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
         }
-        return if (edad < 0) null else edad
     }
 }
